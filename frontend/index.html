@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Support RAG Assistant</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --border: #2a2e38;
+    --text: #e6e8eb;
+    --muted: #9aa1ac;
+    --accent: #5b8def;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 32px 20px 80px;
+  }
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+  p.subtitle {
+    color: var(--muted);
+    margin-top: 0;
+    margin-bottom: 24px;
+    font-size: 14px;
+  }
+  .ask-box {
+    display: flex;
+    gap: 8px;
+  }
+  textarea {
+    flex: 1;
+    resize: vertical;
+    min-height: 56px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 12px 14px;
+    font-size: 14px;
+    font-family: inherit;
+  }
+  textarea:focus { outline: 1px solid var(--accent); }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 0 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .answer-card {
+    margin-top: 24px;
+    display: none;
+  }
+  .reply-box {
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 18px 20px;
+    white-space: pre-wrap;
+    line-height: 1.5;
+    font-size: 14.5px;
+    position: relative;
+  }
+  .reply-box h3, .rationale h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 0 0 10px;
+  }
+  .copy-btn {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 10px;
+  }
+  .rationale {
+    margin-top: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 20px;
+    white-space: pre-wrap;
+    line-height: 1.5;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+  .sources {
+    margin-top: 18px;
+  }
+  .sources h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+  .source-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .source-item .meta {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .source-item .snippet {
+    color: var(--text);
+    opacity: 0.85;
+    white-space: pre-wrap;
+  }
+  .status {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .status.error { color: #e57373; }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+  }
+  .tab-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 6px 14px;
+    font-weight: 500;
+    border-radius: 6px;
+  }
+  .tab-btn.active {
+    background: var(--panel);
+    color: var(--text);
+    border-color: var(--accent);
+  }
+  .history-item {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 12px;
+    cursor: pointer;
+  }
+  .history-item .q {
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .history-item .meta {
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+  .history-item .a {
+    font-size: 13.5px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    display: none;
+  }
+  .history-item.expanded .a { display: block; }
+  .header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .metric-badge {
+    flex-shrink: 0;
+    background: var(--panel);
+    border: 1px solid #2e7d55;
+    border-radius: 10px;
+    padding: 8px 14px;
+    text-align: center;
+  }
+  .metric-badge .num {
+    font-size: 22px;
+    font-weight: 700;
+    color: #4caf82;
+    line-height: 1;
+  }
+  .metric-badge .label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .confidence-flag {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    background: rgba(255, 179, 71, 0.12);
+    border: 1px solid #b5892e;
+    color: #e0b055;
+    display: none;
+  }
+  .metrics-group {
+    display: flex;
+    gap: 8px;
+  }
+  .metric-badge.secondary {
+    border-color: var(--border);
+  }
+  .metric-badge.secondary .num {
+    color: var(--text);
+  }
+  #replyText {
+    width: 100%;
+    resize: vertical;
+    min-height: 120px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font: inherit;
+    line-height: 1.5;
+    padding: 0;
+    padding-right: 60px;
+  }
+  #replyText:focus { outline: none; }
+  .feedback-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .feedback-row span {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .fb-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 4px 10px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  .fb-btn.selected.up {
+    border-color: #4caf82;
+    color: #4caf82;
+    background: rgba(76, 175, 130, 0.12);
+  }
+  .fb-btn.selected.down {
+    border-color: #e57373;
+    color: #e57373;
+    background: rgba(229, 115, 115, 0.12);
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .chip {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 14px;
+  }
+  .chip:hover {
+    color: var(--text);
+    border-color: var(--accent);
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header-row">
+      <div>
+        <h1>Support RAG Assistant</h1>
+        <p class="subtitle">Paste a customer message — get a suggested reply grounded in how similar cases were handled before.</p>
+      </div>
+      <div class="metrics-group">
+        <div class="metric-badge" id="metricBadge" style="display:none;">
+          <div class="num" id="metricNum">—</div>
+          <div class="label">Eval accuracy</div>
+        </div>
+        <div class="metric-badge secondary" id="feedbackBadge" style="display:none;">
+          <div class="num" id="feedbackNum">—</div>
+          <div class="label">Agent-rated</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="askTabBtn">Ask</button>
+      <button class="tab-btn" id="historyTabBtn">History</button>
+    </div>
+
+    <div id="askTab">
+      <div class="ask-box">
+        <textarea id="question" placeholder="e.g. Hi, my free trial is about to expire, can you help keep my account running?"></textarea>
+        <button id="askBtn">Ask</button>
+      </div>
+      <div class="chips" id="sampleChips"></div>
+      <div class="status" id="status"></div>
+
+      <div class="answer-card" id="answerCard">
+        <div class="confidence-flag" id="confidenceFlag">
+          ⚠️ Low confidence — no strongly similar past case was found, so this suggestion may be unreliable. Consider escalating to a human agent.
+        </div>
+        <div class="reply-box">
+          <h3>Suggested reply (editable)</h3>
+          <button class="copy-btn" id="copyBtn">Copy</button>
+          <textarea id="replyText"></textarea>
+          <div class="feedback-row">
+            <span>Was this suggestion accurate?</span>
+            <button class="fb-btn" id="fbUp">👍</button>
+            <button class="fb-btn" id="fbDown">👎</button>
+            <span id="fbStatus"></span>
+          </div>
+        </div>
+        <div class="rationale">
+          <h3>Rationale</h3>
+          <div id="rationaleText"></div>
+        </div>
+        <div class="sources" id="sourcesSection" style="display:none;">
+          <h3>Sources used</h3>
+          <div id="sourcesList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="historyTab" style="display:none;">
+      <div class="status" id="historyStatus"></div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+<script>
+const askBtn = document.getElementById('askBtn');
+const questionEl = document.getElementById('question');
+const statusEl = document.getElementById('status');
+const answerCard = document.getElementById('answerCard');
+const replyText = document.getElementById('replyText');
+const rationaleText = document.getElementById('rationaleText');
+const copyBtn = document.getElementById('copyBtn');
+const sourcesSection = document.getElementById('sourcesSection');
+const sourcesList = document.getElementById('sourcesList');
+const confidenceFlag = document.getElementById('confidenceFlag');
+const metricBadge = document.getElementById('metricBadge');
+const metricNum = document.getElementById('metricNum');
+const feedbackBadge = document.getElementById('feedbackBadge');
+const feedbackNum = document.getElementById('feedbackNum');
+const fbUp = document.getElementById('fbUp');
+const fbDown = document.getElementById('fbDown');
+const fbStatus = document.getElementById('fbStatus');
+const sampleChips = document.getElementById('sampleChips');
+
+let currentLogId = null;
+
+const SAMPLE_QUESTIONS = [
+  "A customer's credit card was declined and they can't renew their subscription.",
+  "A customer wants to migrate their mailbox from Outlook to Gmail.",
+  "How do I set up a Shopify integration with Hiver?",
+  "Emails aren't syncing properly in a customer's shared mailbox.",
+  "A customer raised a security concern and wants documentation.",
+  "A customer wants a grace period before their renewal is charged.",
+];
+SAMPLE_QUESTIONS.forEach(q => {
+  const chip = document.createElement('button');
+  chip.className = 'chip';
+  chip.textContent = q.length > 45 ? q.slice(0, 45) + '…' : q;
+  chip.title = q;
+  chip.addEventListener('click', () => {
+    questionEl.value = q;
+    questionEl.focus();
+  });
+  sampleChips.appendChild(chip);
+});
+
+async function loadMetrics() {
+  try {
+    const res = await fetch('/api/metrics');
+    const m = await res.json();
+    if (m.available) {
+      metricNum.textContent = m.accuracy_pct + '%';
+      metricBadge.title = `${m.accuracy_pct}% of suggestions judged correct on a held-out eval of ${m.n} past cases (coverage ${m.coverage_pct}%, mean score ${m.mean_score}/5)`;
+      metricBadge.style.display = 'block';
+    }
+    if (m.feedback && m.feedback.rated_count > 0) {
+      feedbackNum.textContent = m.feedback.positive_pct + '%';
+      feedbackBadge.title = `${m.feedback.up_count} of ${m.feedback.rated_count} live agent ratings were thumbs-up`;
+      feedbackBadge.style.display = 'block';
+    }
+  } catch (e) { /* metrics are optional */ }
+}
+loadMetrics();
+
+async function ask() {
+  const question = questionEl.value.trim();
+  if (!question) return;
+
+  askBtn.disabled = true;
+  statusEl.textContent = 'Thinking...';
+  statusEl.classList.remove('error');
+  answerCard.style.display = 'none';
+
+  try {
+    const res = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Request failed (${res.status})`);
+    }
+    const data = await res.json();
+
+    currentLogId = data.log_id;
+    replyText.value = data.suggested_reply;
+    rationaleText.textContent = data.rationale;
+    confidenceFlag.style.display = data.confidence === 'low' ? 'block' : 'none';
+    fbUp.classList.remove('selected', 'up');
+    fbDown.classList.remove('selected', 'down');
+    fbStatus.textContent = '';
+    sourcesList.innerHTML = '';
+    if (data.sources && data.sources.length) {
+      data.sources.forEach(s => {
+        const div = document.createElement('div');
+        div.className = 'source-item';
+        div.innerHTML = `
+          <div class="meta">
+            <span>${escapeHtml(s.subject || '(no subject)')} — thread ${escapeHtml(s.thread_id)}</span>
+            <span>score ${s.score.toFixed(2)}</span>
+          </div>
+          <div class="snippet">${escapeHtml(s.snippet)}</div>
+        `;
+        sourcesList.appendChild(div);
+      });
+      sourcesSection.style.display = 'block';
+    } else {
+      sourcesSection.style.display = 'none';
+    }
+
+    answerCard.style.display = 'block';
+    statusEl.textContent = '';
+  } catch (e) {
+    statusEl.textContent = e.message;
+    statusEl.classList.add('error');
+  } finally {
+    askBtn.disabled = false;
+  }
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+copyBtn.addEventListener('click', async () => {
+  await navigator.clipboard.writeText(replyText.value);
+  copyBtn.textContent = 'Copied!';
+  setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1200);
+});
+
+async function sendFeedback(rating) {
+  if (currentLogId == null) return;
+  fbUp.classList.toggle('selected', rating === 'up');
+  fbUp.classList.toggle('up', rating === 'up');
+  fbDown.classList.toggle('selected', rating === 'down');
+  fbDown.classList.toggle('down', rating === 'down');
+  fbStatus.textContent = 'Saving...';
+  try {
+    const res = await fetch('/api/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ log_id: currentLogId, feedback: rating })
+    });
+    if (!res.ok) throw new Error('failed to save');
+    fbStatus.textContent = 'Thanks!';
+    loadMetrics();
+  } catch (e) {
+    fbStatus.textContent = 'Could not save feedback';
+  }
+}
+fbUp.addEventListener('click', () => sendFeedback('up'));
+fbDown.addEventListener('click', () => sendFeedback('down'));
+
+askBtn.addEventListener('click', ask);
+questionEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    ask();
+  }
+});
+
+const askTabBtn = document.getElementById('askTabBtn');
+const historyTabBtn = document.getElementById('historyTabBtn');
+const askTab = document.getElementById('askTab');
+const historyTab = document.getElementById('historyTab');
+const historyStatus = document.getElementById('historyStatus');
+const historyList = document.getElementById('historyList');
+
+askTabBtn.addEventListener('click', () => {
+  askTabBtn.classList.add('active');
+  historyTabBtn.classList.remove('active');
+  askTab.style.display = 'block';
+  historyTab.style.display = 'none';
+});
+
+historyTabBtn.addEventListener('click', async () => {
+  historyTabBtn.classList.add('active');
+  askTabBtn.classList.remove('active');
+  askTab.style.display = 'none';
+  historyTab.style.display = 'block';
+  await loadHistory();
+});
+
+async function loadHistory() {
+  historyStatus.textContent = 'Loading...';
+  historyStatus.classList.remove('error');
+  historyList.innerHTML = '';
+  try {
+    const res = await fetch('/api/history?limit=50');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || `Request failed (${res.status})`);
+    }
+    const rows = await res.json();
+    if (!rows.length) {
+      historyStatus.textContent = 'No past questions yet.';
+      return;
+    }
+    historyStatus.textContent = '';
+    rows.forEach(row => {
+      const div = document.createElement('div');
+      div.className = 'history-item';
+      const when = new Date(row.created_at).toLocaleString();
+      const fbLabel = row.feedback === 'up' ? ' · 👍' : row.feedback === 'down' ? ' · 👎' : '';
+      div.innerHTML = `
+        <div class="q">${escapeHtml(row.question)}</div>
+        <div class="meta">${when} · ${escapeHtml(row.model || '')} · ${row.latency_ms ?? '?'}ms · ${row.sources.length} sources${fbLabel}</div>
+        <div class="a"><strong>Suggested reply:</strong>\n${escapeHtml(row.suggested_reply || '')}\n\n<strong>Rationale:</strong>\n${escapeHtml(row.rationale || '')}</div>
+      `;
+      div.addEventListener('click', () => div.classList.toggle('expanded'));
+      historyList.appendChild(div);
+    });
+  } catch (e) {
+    historyStatus.textContent = e.message;
+    historyStatus.classList.add('error');
+  }
+}
+</script>
+</body>
+</html>

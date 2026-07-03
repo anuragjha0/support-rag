@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Support RAG — Architecture</title>
+<style>
+  :root {
+    --bg: #0e1320;
+    --bg2: #0b0f1a;
+    --panel: #161d2e;
+    --panel2: #1b2438;
+    --border: #2a3550;
+    --border-soft: #222c44;
+    --text: #e8ecf5;
+    --muted: #93a0bd;
+    --muted2: #6b7796;
+
+    --offline: #7fd9a8;
+    --offline-bg: #12241b;
+    --offline-bd: #2f6f4f;
+    --online: #8bb6ee;
+    --online-bg: #101f33;
+    --online-bd: #2e5ea8;
+    --eval: #c9a8f5;
+    --eval-bg: #1d1630;
+    --eval-bd: #6f4fb0;
+    --accent: #e8b64c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 44px 24px 56px;
+    background:
+      radial-gradient(900px 400px at 50% -80px, #17223a 0%, transparent 70%),
+      var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  /* ---------- hero ---------- */
+  .hero { text-align: center; margin-bottom: 30px; }
+  .eyebrow {
+    display: inline-block;
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid rgba(232,182,76,0.35);
+    background: rgba(232,182,76,0.08);
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: 0.2px; }
+  .hero p {
+    color: var(--muted);
+    font-size: 15px;
+    max-width: 720px;
+    margin: 0 auto;
+    line-height: 1.5;
+  }
+  .hero .oneliner { color: var(--text); font-weight: 500; margin-top: 10px; }
+
+  /* ---------- stat tiles ---------- */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    margin: 30px 0 34px;
+  }
+  .stat {
+    background: linear-gradient(180deg, var(--panel) 0%, var(--bg2) 100%);
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+    padding: 16px 14px;
+    text-align: center;
+  }
+  .stat .num { font-size: 24px; font-weight: 700; line-height: 1; }
+  .stat .num small { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .stat .lbl {
+    font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px;
+    color: var(--muted2); margin-top: 7px;
+  }
+  .stat.accent .num { color: var(--accent); }
+  .stat.green .num { color: var(--offline); }
+
+  /* ---------- lanes ---------- */
+  .lane {
+    border-radius: 16px;
+    padding: 20px 22px 24px;
+    border: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .lane.offline { background: var(--offline-bg); border-color: var(--offline-bd); }
+  .lane.online  { background: var(--online-bg);  border-color: var(--online-bd); }
+  .lane.eval    { background: var(--eval-bg);    border-color: var(--eval-bd); }
+  .lane-title {
+    font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+    margin-bottom: 16px; display: flex; align-items: center; gap: 9px;
+  }
+  .lane-title .tag {
+    margin-left: auto; font-size: 10px; letter-spacing: 0.5px; color: var(--muted2);
+    text-transform: none; font-weight: 500; border: 1px solid var(--border-soft);
+    padding: 2px 9px; border-radius: 12px;
+  }
+  .offline .lane-title { color: var(--offline); }
+  .online  .lane-title { color: var(--online); }
+  .eval    .lane-title { color: var(--eval); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .offline .dot { background: var(--offline); }
+  .online  .dot { background: var(--online); }
+  .eval    .dot { background: var(--eval); }
+
+  .row { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; }
+  .box {
+    background: var(--panel);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    padding: 12px 13px;
+    min-width: 150px;
+    flex: 1 1 150px;
+    font-size: 13px;
+  }
+  .box .t { font-weight: 700; margin-bottom: 4px; font-size: 13px; }
+  .box .d { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+  .box.hi { border-color: var(--accent); background: linear-gradient(180deg, var(--panel) 0%, #1e1a12 160%); }
+  .box.hi .t { color: var(--accent); }
+  .arrow { align-self: center; color: var(--muted2); font-size: 17px; padding: 0 1px; }
+
+  .sub-row { display: flex; gap: 9px; margin-top: 11px; flex-wrap: wrap; }
+  .sub-box {
+    background: rgba(255,255,255,0.025);
+    border: 1px dashed var(--border-soft);
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 11.5px; color: var(--muted); line-height: 1.4;
+    flex: 1 1 200px;
+  }
+  .sub-box b { color: var(--text); }
+
+  .feedback-loop {
+    margin-top: 11px;
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(139,182,238,0.06);
+    border: 1px solid var(--online-bd);
+    border-radius: 10px; padding: 11px 14px; font-size: 12.5px;
+  }
+  .feedback-loop .ic { font-size: 16px; }
+  .feedback-loop b { color: var(--online); }
+  .feedback-loop .d { color: var(--muted); font-size: 11.5px; }
+
+  .persist-box {
+    text-align: center; background: #1e160f; border: 1px solid var(--accent);
+    border-radius: 10px; padding: 11px; font-size: 12.5px; margin-top: 10px;
+  }
+  .persist-box .t { color: var(--accent); font-weight: 700; margin-bottom: 3px; }
+  .persist-box .d { color: var(--muted); font-size: 11.5px; }
+
+  .connector { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 2px 0; color: var(--muted2); font-size: 11.5px; }
+  .connector .line { flex: 1; height: 1px; max-width: 240px; background: linear-gradient(90deg, transparent, var(--border), transparent); }
+
+  /* ---------- section headings ---------- */
+  .section-head { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 34px 0 14px; text-align: center; }
+
+  /* ---------- tech stack ---------- */
+  .stack { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .pill {
+    background: var(--panel); border: 1px solid var(--border-soft); border-radius: 8px;
+    padding: 7px 13px; font-size: 12.5px; color: var(--text);
+  }
+  .pill b { color: var(--muted2); font-weight: 500; }
+
+  /* ---------- decisions ---------- */
+  .decisions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .decision {
+    background: var(--panel); border: 1px solid var(--border-soft);
+    border-left: 3px solid var(--accent); border-radius: 10px; padding: 14px 16px;
+  }
+  .decision .q { font-weight: 700; font-size: 13.5px; margin-bottom: 5px; }
+  .decision .a { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .decision .a b { color: var(--text); }
+
+  .legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 24px; font-size: 12px; color: var(--muted); margin-top: 26px; }
+  .legend span { display: flex; align-items: center; gap: 6px; }
+
+  .footnote { text-align: center; color: var(--muted2); font-size: 11.5px; margin-top: 22px; line-height: 1.6; }
+
+  @media (max-width: 860px) {
+    .stats { grid-template-columns: repeat(3, 1fr); }
+    .decisions { grid-template-columns: 1fr; }
+    .arrow { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HERO -->
+  <div class="hero">
+    <span class="eyebrow">RAG · Suggested-Reply Assistant</span>
+    <h1>Support RAG — Architecture</h1>
+    <p>An AI copilot that, given a new customer message, drafts the reply an agent should send —
+       grounded in how similar cases were actually resolved across 251 past Hiver support threads,
+       with every answer traceable to its sources and its quality measured, not assumed.</p>
+    <p class="oneliner">Clean → Chunk → Embed → Retrieve → Generate → Cite → Log → Measure</p>
+  </div>
+
+  <!-- STAT TILES -->
+  <div class="stats">
+    <div class="stat"><div class="num">251</div><div class="lbl">Support threads</div></div>
+    <div class="stat"><div class="num">411</div><div class="lbl">Chunks indexed</div></div>
+    <div class="stat"><div class="num">384<small>-d</small></div><div class="lbl">Embedding dim</div></div>
+    <div class="stat accent"><div class="num">gpt-4.1</div><div class="lbl">Generation model</div></div>
+    <div class="stat green"><div class="num">~81%</div><div class="lbl">Held-out accuracy*</div></div>
+    <div class="stat"><div class="num">0</div><div class="lbl">Vector DBs needed</div></div>
+  </div>
+
+  <!-- OFFLINE INDEX -->
+  <div class="lane offline">
+    <div class="lane-title"><span class="dot"></span>Offline — Build the Index<span class="tag">run once · ingest.py</span></div>
+    <div class="row">
+      <div class="box">
+        <div class="t">1. conversations.json</div>
+        <div class="d">251 support email threads — raw customer + agent messages</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box">
+        <div class="t">2. clean_message()</div>
+        <div class="d">Strip quoted reply chains, "On … wrote:" boundaries & tracking URLs — ~99% noise cut (one thread: 1.2 MB → 10 KB)</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box">
+        <div class="t">3. Chunk per thread</div>
+        <div class="d">Pack messages into ~2500-char chunks, never splitting a message mid-body → 411 chunks</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box hi">
+        <div class="t">4. Embed — local</div>
+        <div class="d">sentence-transformers all-MiniLM-L6-v2 · 384-dim · free, no API key</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box">
+        <div class="t">5. Vector index</div>
+        <div class="d">embeddings.npy (411×384, L2-normalized) + meta.json (thread id, subject, text)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="connector"><div class="line"></div>same embedding model &amp; index reused at query time<div class="line"></div></div>
+
+  <!-- ONLINE -->
+  <div class="lane online">
+    <div class="lane-title"><span class="dot"></span>Online — Answer a Query<span class="tag">per request · FastAPI</span></div>
+    <div class="row">
+      <div class="box">
+        <div class="t">1. Frontend</div>
+        <div class="d">Agent pastes a new customer message (index.html)</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box">
+        <div class="t">2. POST /api/ask</div>
+        <div class="d">FastAPI routes to RagEngine.answer()</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box hi">
+        <div class="t">3. Retrieve</div>
+        <div class="d">Embed the query (same MiniLM) → cosine similarity vs. index → top-8 similar past threads</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box">
+        <div class="t">4. Confidence gate</div>
+        <div class="d">top score vs. MIN_SCORE_THRESHOLD (0.30) → confidence high / low</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box hi">
+        <div class="t">5. Generate</div>
+        <div class="d">Azure OpenAI gpt-4.1 — top-8 threads as precedent → structured JSON</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box">
+        <div class="t">6. Response</div>
+        <div class="d">{ suggested_reply, rationale, sources[], confidence } rendered in the UI</div>
+      </div>
+    </div>
+    <div class="sub-row">
+      <div class="sub-box"><b>Vector store</b> — brute-force numpy dot-product over 411 vectors; a hosted vector DB would be over-engineering at this size.</div>
+      <div class="sub-box"><b>Grounding rule</b> — state facts confidently when precedent supports them, but never invent a thread id or assert an unverified account status ("your refund posted").</div>
+      <div class="sub-box"><b>Low-confidence UX</b> — amber banner + "consider escalating to a human" instead of silently guessing when no close precedent exists.</div>
+      <div class="sub-box"><b>Traceability</b> — every answer shows the exact past thread(s) it drew from, with similarity scores.</div>
+    </div>
+    <div class="feedback-loop">
+      <span class="ic">👍👎</span>
+      <div><b>Feedback loop</b> &nbsp;— agent rates each suggestion → <code>POST /api/feedback</code> writes to qa_logs.feedback
+        <div class="d">Aggregated into a live "agent-rated" accuracy badge — a real-usage signal alongside the offline eval, not conflated with it.</div>
+      </div>
+    </div>
+    <div class="persist-box">
+      <div class="t">Chat history — MySQL (qa_logs)</div>
+      <div class="d">Every question, reply, rationale, sources, latency, model &amp; feedback logged per call (non-fatal if DB is down) — surfaced via GET /api/history and a History tab</div>
+    </div>
+  </div>
+
+  <!-- EVAL -->
+  <div class="lane eval">
+    <div class="lane-title"><span class="dot"></span>Offline — Measure Quality<span class="tag">on demand · eval.py</span></div>
+    <div class="row">
+      <div class="box">
+        <div class="t">1. Build eval set</div>
+        <div class="d">Harvest (customer message → real agent reply) pairs from past threads; filter mislabeled rows, survey bounces & internal hand-off notes</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box hi">
+        <div class="t">2. Generate candidate</div>
+        <div class="d">RagEngine.answer() as normal, but excludes the thread's <b>own</b> chunks from retrieval — no leakage from the source</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box hi">
+        <div class="t">3. LLM-as-judge</div>
+        <div class="d">gpt-4.1 compares candidate vs. the real historical reply → PASS/FAIL + 1-5, calibrated to not penalize facts no system could know</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box">
+        <div class="t">4. Report</div>
+        <div class="d">Accuracy, coverage (via optional confidence-threshold abstention) & mean score → eval_results.json</div>
+      </div>
+      <div class="arrow">→</div>
+      <div class="box">
+        <div class="t">5. Surface live</div>
+        <div class="d">GET /api/metrics reads the file → accuracy badge in the UI header</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TECH STACK -->
+  <div class="section-head">Tech Stack</div>
+  <div class="stack">
+    <div class="pill"><b>API:</b> FastAPI + Uvicorn</div>
+    <div class="pill"><b>Embeddings:</b> sentence-transformers (local)</div>
+    <div class="pill"><b>Generation:</b> Azure OpenAI · gpt-4.1</div>
+    <div class="pill"><b>Vector search:</b> NumPy cosine</div>
+    <div class="pill"><b>Store:</b> MySQL (history + feedback)</div>
+    <div class="pill"><b>Eval:</b> LLM-as-judge</div>
+    <div class="pill"><b>UI:</b> vanilla HTML/JS</div>
+  </div>
+
+  <!-- DESIGN DECISIONS -->
+  <div class="section-head">Key Design Decisions &amp; Trade-offs</div>
+  <div class="decisions">
+    <div class="decision">
+      <div class="q">Why local embeddings but a hosted LLM?</div>
+      <div class="a">The available Azure resource had <b>chat but no embedding deployment</b>, so embeddings run locally (free, private) while generation uses gpt-4.1. Retrieval cost drops to zero and the two concerns stay decoupled.</div>
+    </div>
+    <div class="decision">
+      <div class="q">Why no FAISS / Pinecone?</div>
+      <div class="a">411 vectors is tiny — a brute-force NumPy dot-product is <b>sub-millisecond</b> and dependency-free. A vector DB would add ops overhead for zero benefit until the corpus is orders of magnitude larger.</div>
+    </div>
+    <div class="decision">
+      <div class="q">How is accuracy actually measured?</div>
+      <div class="a">Held-out real cases: the customer message is the query, the <b>real agent reply is ground truth</b>, and an LLM judge scores the generated reply — with the source thread excluded from retrieval so it can't leak.</div>
+    </div>
+    <div class="decision">
+      <div class="q">What stops confident hallucination?</div>
+      <div class="a">A <b>confidence gate</b> flags low-similarity answers for human escalation, and the prompt forbids inventing thread ids or unverifiable account-status claims — accuracy over coverage.</div>
+    </div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend">
+    <span><span class="dot" style="background:var(--offline)"></span> Offline / one-time indexing</span>
+    <span><span class="dot" style="background:var(--online)"></span> Online / per-request</span>
+    <span><span class="dot" style="background:var(--eval)"></span> Quality measurement</span>
+    <span><span class="dot" style="background:var(--accent)"></span> Key design decision</span>
+  </div>
+
+  <div class="footnote">
+    * ~81% is measured on a held-out sample of past cases with an LLM judge at full coverage.
+    It's a modest sample and the judge is not perfectly deterministic, so treat it as an indicative
+    ~80% band rather than an exact figure — and note accuracy rises further when the confidence gate
+    is allowed to abstain on weak-precedent queries (trading coverage for precision).
+  </div>
+
+</div>
+</body>
+</html>

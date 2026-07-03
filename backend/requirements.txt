@@ -1,0 +1,9 @@
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+openai==1.58.1
+numpy==2.2.1
+python-dotenv==1.0.1
+pydantic==2.10.4
+sentence-transformers==3.3.1
+pymysql==1.1.1
+cryptography==44.0.0

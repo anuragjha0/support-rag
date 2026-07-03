@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+backend/.env
+
+# Generated index (rebuild with `python ingest.py`)
+data/embeddings.npy
+data/meta.json
+
+# Contains verbatim customer message text / PII from the support threads — do not publish
+data/eval_results.json
+
+# Raw customer support data — real names, emails, billing; keep out of the public repo
+conversations.json
